@@ -82,7 +82,7 @@ chezmoi apply
 
 > なお `chezmoi status`/`diff` は**管理下ファイル**の差分しか見ない。「そもそも未追加のファイル」は `chezmoi unmanaged` で洗い出す。
 
-> `~/.claude/settings.json` はテンプレート(`private_settings.json.tmpl`)で、パスを `{{ .chezmoi.homeDir }}` に置き換えて公開している。`chezmoi add` で取り込まず、ソースを `chezmoi edit` で直す。Herdr のフックは `~/.claude/hooks/herdr-agent-state.sh` があるマシンでだけ有効になる。Rex のフックは `rex` コマンドか `/Applications/Rex.app` があるマシンでだけ有効になる。pstack プラグインは全マシンで有効にする。
+> `~/.claude/settings.json` は、プラグインやターミナルアプリなどほかのツールも書き込む。そのため chezmoi はファイルをまるごと置き換えず、`modify_private_settings.json` が担当の項目(`permissions.deny`・pstack などのプラグイン・表示設定)だけを書き換えて、ほかの項目は残す。フックは各ツールが自分で入れるので、ここでは管理しない。マージには `jq` を使い、`jq` が無いときはファイルを変更しない。設定を変えるときは、このスクリプトを `chezmoi edit ~/.claude/settings.json` で直す。
 >
 > `~/.claude/skills/` のうち、ほかのツールが入れるスキル(cc-sdd の `kiro-*`、Rex の `rex`、claude.ai 同期の `synced`)は `.chezmoiignore` で管理対象から外している。各ツールが作り直すので、chezmoi で持ち運ばない。
 
@@ -167,6 +167,10 @@ git clone https://github.com/rn404/dotfiles.git ~/dotfiles
 ```
 
 ツールは mise で入れ、展開するのは `~/.config/nvim` だけ。`email` の設定も不要。Tree-sitter のパーサーをビルドするには C コンパイラが必要で、無くても編集はできる。`mise use -g` がグローバル設定を書き換えるので、`.config/mise/config.toml` を chezmoi で管理しているマシンでは使わない。
+
+## 既存の設定があるマシンでのセットアップ
+
+chezmoi は、まだ一度も書いたことのないファイルを、確認せずに置き換える。そのため `setup.sh` は `chezmoi apply` の前に、変更されるファイルと差分を表示して確認する。続けると、元のファイルを `~/.dotfiles-backup/<日時>/` にコピーしてから反映する。確認を省くときは `DOTFILES_YES=1` を付ける。
 
 ## `setup.sh` サブコマンド
 

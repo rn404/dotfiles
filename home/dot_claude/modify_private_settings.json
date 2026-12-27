@@ -1,0 +1,42 @@
+#!/bin/sh
+# chezmoi modify script for ~/.claude/settings.json.
+# Other tools (plugins, terminal apps, agent hooks) also write to this file, so
+# dotfiles owns only the keys set below and keeps everything else as it is.
+# Hooks are not owned here: each tool installs its own.
+# stdin = the current file, stdout = the new file.
+set -u
+current="$(cat)"
+[ -n "$current" ] || current='{}'
+
+if ! command -v jq >/dev/null 2>&1; then
+  echo "chezmoi: jq not found, leaving ~/.claude/settings.json unchanged" >&2
+  printf '%s\n' "$current"
+  exit 0
+fi
+
+printf '%s\n' "$current" | jq '
+  def add_missing($xs): reduce $xs[] as $x (. // []; if index([$x]) then . else . + [$x] end);
+  .attribution.sessionUrl = false
+  | .permissions.deny |= add_missing([
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f *)",
+      "Bash(git push origin --delete*)",
+      "Bash(git push * --delete*)",
+      "Bash(git branch -D*)",
+      "Bash(git branch --delete --force*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean -f*)"
+    ])
+  | .enableAllProjectMcpServers = false
+  | .enabledPlugins["typescript-lsp@claude-plugins-official"] = true
+  | .enabledPlugins["pstack@pstack-claude"] = true
+  | .extraKnownMarketplaces["pstack-claude"] = {source: {source: "github", repo: "michael-denyer/pstack-claude"}}
+  | .tui = "fullscreen"
+  | .inputNeededNotifEnabled = true
+  | .agentPushNotifEnabled = true
+' 2>/dev/null || {
+  echo "chezmoi: ~/.claude/settings.json is not valid JSON, leaving it unchanged" >&2
+  printf '%s\n' "$current"
+}

@@ -54,7 +54,7 @@ ensure_base() {
   [ "$OS" = Linux ] || return 0
   info "Installing base packages via apt..."
   $SUDO apt-get update -qq
-  $SUDO apt-get install -y -qq curl git ca-certificates build-essential unzip
+  $SUDO apt-get install -y -qq curl git ca-certificates build-essential unzip jq
 }
 
 ensure_homebrew() {
@@ -132,9 +132,40 @@ sourceDir = "$SCRIPT_DIR"
     work = $work
 EOF
   fi
+  # The settings.json modify script merges with jq (macOS 15+ ships it; Linux gets it in ensure_base).
+  [ "$OS" = Darwin ] && brew_install jq
+  backup_overwritten || return 1
   info "Applying dotfiles (chezmoi apply)..."
   chezmoi apply
   ok "Dotfiles applied"
+}
+
+# chezmoi replaces existing files without asking when it has never written them
+# (for example on a machine set up by hand). Show what would change, ask, and copy
+# the current files to a backup directory first. DOTFILES_YES=1 skips the question.
+backup_overwritten() {
+  local files f ans backup
+  files="$(chezmoi status | awk 'substr($0, 2, 1) == "M" { print substr($0, 4) }')"
+  [ -n "$files" ] || return 0
+
+  warn "chezmoi apply will change these existing files:"
+  printf '%s\n' "$files" | sed 's|^|  ~/|'
+  chezmoi diff --no-pager || true
+  if [ "${DOTFILES_YES:-}" != 1 ]; then
+    read -rp "Back them up and apply? [y/N]: " ans
+    if [[ ! "$ans" =~ ^[Yy] ]]; then
+      warn "Stopped before chezmoi apply. Nothing was changed."
+      return 1
+    fi
+  fi
+
+  backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
+  while IFS= read -r f; do
+    [ -e "$HOME/$f" ] || continue
+    mkdir -p "$backup/$(dirname "$f")"
+    cp -p "$HOME/$f" "$backup/$f"
+  done <<< "$files"
+  ok "Backed up to $backup"
 }
 
 install_tools() {
@@ -151,6 +182,10 @@ install_tools() {
       ;;
     Linux)
       $SUDO apt-get install -y -qq ripgrep fd-find || warn "apt: ripgrep/fd-find failed"
+      # Debian names the fd binary "fdfind"; LazyVim and most scripts call "fd".
+      if ! have fd && have fdfind; then
+        mkdir -p "$HOME/.local/bin" && ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
+      fi
       have gh || $SUDO apt-get install -y -qq gh || warn "install gh via your distro's repo"
       install_neovim_linux
       have mise     || curl -fsSL https://mise.run | sh
