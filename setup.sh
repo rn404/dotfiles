@@ -21,6 +21,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHEZMOI_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.toml"
+DEFAULT_EMAIL="854196+rn404@users.noreply.github.com"   # GitHub noreply address
 OS="$(uname -s)"                              # Darwin | Linux
 SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"  # no-op when already root
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
@@ -117,7 +118,9 @@ apply_dotfiles() {
   if [ ! -f "$CHEZMOI_CONFIG" ]; then
     info "Generating chezmoi config (using this repo as source)..."
     local email work_ans work=false
-    read -rp "Git email: " email
+    # The GitHub noreply address is already public in every commit, so it is the default.
+    email="${DOTFILES_EMAIL:-$DEFAULT_EMAIL}"
+    info "Git email: $email  (set DOTFILES_EMAIL to use another address)"
     read -rp "Is this a work machine? [y/N]: " work_ans
     [[ "$work_ans" =~ ^[Yy] ]] && work=true
     mkdir -p "$(dirname "$CHEZMOI_CONFIG")"

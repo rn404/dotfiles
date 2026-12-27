@@ -15,7 +15,7 @@
 | `setup.sh` | ブートストラップ/ツール導入/鍵復元/バージョン診断 |
 | `versions.lock` | 管理ツールのバージョン基準(ドリフト検知の比較元) |
 
-chezmoi 本体の設定(`~/.config/chezmoi/chezmoi.toml`)は各マシンにローカルで生成され、**リポジトリには含めない**。`email` と `work`(仕事用のマシンか)を保持する。
+chezmoi 本体の設定(`~/.config/chezmoi/chezmoi.toml`)は各マシンにローカルで生成され、**リポジトリには含めない**。`email` と `work`(仕事用のマシンか)を保持する。`setup.sh` は `email` に GitHub の noreply アドレスを自動で入れる。別のアドレスを使うときは、`DOTFILES_EMAIL=... ./setup.sh all` のように指定する。
 
 ## 新しいマシンでのセットアップ
 
