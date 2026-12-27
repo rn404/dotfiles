@@ -150,7 +150,10 @@ backup_overwritten() {
 
   warn "chezmoi apply will change these existing files:"
   printf '%s\n' "$files" | sed 's|^|  ~/|'
-  chezmoi diff --no-pager || true
+  # Only the existing files: new files would bury the question under thousands of lines.
+  local targets=()
+  while IFS= read -r f; do targets+=("$HOME/$f"); done <<< "$files"
+  chezmoi diff --no-pager "${targets[@]}" || true
   if [ "${DOTFILES_YES:-}" != 1 ]; then
     read -rp "Back them up and apply? [y/N]: " ans
     if [[ ! "$ans" =~ ^[Yy] ]]; then
