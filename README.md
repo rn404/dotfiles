@@ -82,7 +82,9 @@ chezmoi apply
 
 > なお `chezmoi status`/`diff` は**管理下ファイル**の差分しか見ない。「そもそも未追加のファイル」は `chezmoi unmanaged` で洗い出す。
 
-> `~/.claude/settings.json` はテンプレート(`private_settings.json.tmpl`)で、パスを `{{ .chezmoi.homeDir }}` に置き換えて公開している。`chezmoi add` で取り込まず、ソースを `chezmoi edit` で直す。Herdr のフックは `~/.claude/hooks/herdr-agent-state.sh` があるマシンでだけ有効になる。
+> `~/.claude/settings.json` はテンプレート(`private_settings.json.tmpl`)で、パスを `{{ .chezmoi.homeDir }}` に置き換えて公開している。`chezmoi add` で取り込まず、ソースを `chezmoi edit` で直す。Herdr のフックは `~/.claude/hooks/herdr-agent-state.sh` があるマシンでだけ有効になる。Rex のフックは `rex` コマンドか `/Applications/Rex.app` があるマシンでだけ有効になる。pstack プラグインは全マシンで有効にする。
+>
+> `~/.claude/skills/` のうち、ほかのツールが入れるスキル(cc-sdd の `kiro-*`、Rex の `rex`、claude.ai 同期の `synced`)は `.chezmoiignore` で管理対象から外している。各ツールが作り直すので、chezmoi で持ち運ばない。
 
 ### エージェント共通の指示
 
@@ -135,6 +137,18 @@ chezmoi apply       # 問題なければ反映
 | 個人 SSH 鍵 (`id_ed25519`) | Bitwarden | `./setup.sh ssh-key`(要 `BW_SESSION`) |
 
 - 公開鍵と `allowed_signers` はコミットせず、秘密鍵から**その場で再生成**する(`ssh-key` が実施)。
+
+## 形式手法のツール
+
+Quint・Alloy・TLA+(TLC)は、個人環境でも業務環境でも同じものを使う。どれも mise で入れる(`~/.config/mise/config.toml`)。
+
+| ツール | mise のエントリ | 起動コマンド |
+| --- | --- | --- |
+| Quint | `npm:@informalsystems/quint` | `quint` |
+| Alloy | `http:alloy`(jar、バージョンとチェックサムを固定) | `~/.local/bin/alloy` |
+| TLA+ | `http:tla2tools`(jar、バージョンとチェックサムを固定) | `~/.local/bin/tlc` |
+
+jar はチェックサムで検証するので、バージョンを上げるときは `version` と `checksum` を一緒に書き換える。pstack の `statechart` スキルも、同じ `http:tla2tools@1.7.4` を mise から探す。
 
 ## マシン固有の設定
 

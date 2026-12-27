@@ -19,11 +19,50 @@
   },
   "enableAllProjectMcpServers": false,
   "enabledMcpjsonServers": [],
-  "hooks": {{ if stat (joinPath .chezmoi.homeDir ".claude/hooks/herdr-agent-state.sh") }}{"SessionStart":[{"matcher":"^(startup|resume|clear|compact|fork)$","hooks":[{"type":"command","command":{{ printf "bash %s session" (joinPath .chezmoi.homeDir ".claude/hooks/herdr-agent-state.sh" | shellQuote) | toJson }},"timeout":10}]}]}{{ else }}{}{{ end }},
+  "hooks": {
+    "SessionStart": [
+{{- /* Each hook is emitted only when its tool exists, so a machine without it gets no broken hook. */}}
+{{- $sep := "" }}
+{{- $herdr := joinPath .chezmoi.homeDir ".claude/hooks/herdr-agent-state.sh" }}
+{{- if stat $herdr }}
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": {{ printf "bash %s session" ($herdr | shellQuote) | toJson }},
+            "timeout": 10
+          }
+        ]
+      }
+{{- $sep = "," }}
+{{- end }}
+{{- if or (lookPath "rex") (stat "/Applications/Rex.app") }}{{ $sep }}
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
+            "timeout": 5
+          }
+        ]
+      }
+{{- end }}
+    ]
+  },
   "enabledPlugins": {
-    "typescript-lsp@claude-plugins-official": true
+    "typescript-lsp@claude-plugins-official": true,
+    "pstack@pstack-claude": true
+  },
+  "extraKnownMarketplaces": {
+    "pstack-claude": {
+      "source": {
+        "source": "github",
+        "repo": "michael-denyer/pstack-claude"
+      }
+    }
   },
   "tui": "fullscreen",
-  "agentPushNotifEnabled": true,
-  "inputNeededNotifEnabled": true
+  "inputNeededNotifEnabled": true,
+  "agentPushNotifEnabled": true
 }

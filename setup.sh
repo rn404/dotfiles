@@ -156,7 +156,7 @@ install_tools() {
       ;;
   esac
 
-  info "Installing tools declared in mise config (node/deno/go/rust, etc.)..."
+  info "Installing tools declared in mise config (node/deno/go/rust, quint, alloy, tla2tools, etc.)..."
   mise install
 
   info "Installing Claude Code (native installer, auto-updates itself)..."
@@ -167,6 +167,14 @@ install_tools() {
   info "Installing global npm tools..."
   if ! mise exec -- npm install -g @google/gemini-cli; then
     warn "Failed to install global npm tools. Re-run after restarting your shell."
+  fi
+
+  if [ "$OS" = Darwin ]; then
+    if have rex; then
+      rex skill setup || warn "rex skill setup failed"   # installs ~/.claude/skills/rex
+    else
+      warn "Rex is not installed. Install Rex.app, then run:  rex skill setup"
+    fi
   fi
 
   if have gh; then
