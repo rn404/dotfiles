@@ -1,0 +1,5 @@
+#!/bin/sh
+# Alloy 6 launcher. The jar comes from mise ("http:alloy" in ~/.config/mise/config.toml).
+# No args -> GUI, otherwise CLI (e.g. `alloy exec model.als`).
+dir="$(mise where http:alloy)" || exit 1
+exec java -jar "$dir/org.alloytools.alloy.dist.jar" "$@"

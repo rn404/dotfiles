@@ -1,0 +1,5 @@
+#!/bin/sh
+# TLC model checker launcher. The jar comes from mise ("http:tla2tools" in ~/.config/mise/config.toml).
+# Usage: tlc [TLC options] Spec.tla
+dir="$(mise where http:tla2tools)" || exit 1
+exec java -XX:+UseParallelGC -cp "$dir/tla2tools.jar" tlc2.TLC "$@"

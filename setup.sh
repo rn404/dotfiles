@@ -21,6 +21,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHEZMOI_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.toml"
+DEFAULT_EMAIL="854196+rn404@users.noreply.github.com"   # GitHub noreply address
 OS="$(uname -s)"                              # Darwin | Linux
 SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"  # no-op when already root
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
@@ -53,7 +54,7 @@ ensure_base() {
   [ "$OS" = Linux ] || return 0
   info "Installing base packages via apt..."
   $SUDO apt-get update -qq
-  $SUDO apt-get install -y -qq curl git ca-certificates build-essential unzip
+  $SUDO apt-get install -y -qq curl git ca-certificates build-essential unzip jq
 }
 
 ensure_homebrew() {
@@ -117,7 +118,9 @@ apply_dotfiles() {
   if [ ! -f "$CHEZMOI_CONFIG" ]; then
     info "Generating chezmoi config (using this repo as source)..."
     local email work_ans work=false
-    read -rp "Git email: " email
+    # The GitHub noreply address is already public in every commit, so it is the default.
+    email="${DOTFILES_EMAIL:-$DEFAULT_EMAIL}"
+    info "Git email: $email  (set DOTFILES_EMAIL to use another address)"
     read -rp "Is this a work machine? [y/N]: " work_ans
     [[ "$work_ans" =~ ^[Yy] ]] && work=true
     mkdir -p "$(dirname "$CHEZMOI_CONFIG")"
@@ -129,9 +132,43 @@ sourceDir = "$SCRIPT_DIR"
     work = $work
 EOF
   fi
+  # The settings.json modify script merges with jq (macOS 15+ ships it; Linux gets it in ensure_base).
+  [ "$OS" = Darwin ] && brew_install jq
+  backup_overwritten || return 1
   info "Applying dotfiles (chezmoi apply)..."
   chezmoi apply
   ok "Dotfiles applied"
+}
+
+# chezmoi replaces existing files without asking when it has never written them
+# (for example on a machine set up by hand). Show what would change, ask, and copy
+# the current files to a backup directory first. DOTFILES_YES=1 skips the question.
+backup_overwritten() {
+  local files f ans backup
+  files="$(chezmoi status | awk 'substr($0, 2, 1) == "M" { print substr($0, 4) }')"
+  [ -n "$files" ] || return 0
+
+  warn "chezmoi apply will change these existing files:"
+  printf '%s\n' "$files" | sed 's|^|  ~/|'
+  # Only the existing files: new files would bury the question under thousands of lines.
+  local targets=()
+  while IFS= read -r f; do targets+=("$HOME/$f"); done <<< "$files"
+  chezmoi diff --no-pager "${targets[@]}" || true
+  if [ "${DOTFILES_YES:-}" != 1 ]; then
+    read -rp "Back them up and apply? [y/N]: " ans
+    if [[ ! "$ans" =~ ^[Yy] ]]; then
+      warn "Stopped before chezmoi apply. Nothing was changed."
+      return 1
+    fi
+  fi
+
+  backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
+  while IFS= read -r f; do
+    [ -e "$HOME/$f" ] || continue
+    mkdir -p "$backup/$(dirname "$f")"
+    cp -p "$HOME/$f" "$backup/$f"
+  done <<< "$files"
+  ok "Backed up to $backup"
 }
 
 install_tools() {
@@ -148,6 +185,10 @@ install_tools() {
       ;;
     Linux)
       $SUDO apt-get install -y -qq ripgrep fd-find || warn "apt: ripgrep/fd-find failed"
+      # Debian names the fd binary "fdfind"; LazyVim and most scripts call "fd".
+      if ! have fd && have fdfind; then
+        mkdir -p "$HOME/.local/bin" && ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
+      fi
       have gh || $SUDO apt-get install -y -qq gh || warn "install gh via your distro's repo"
       install_neovim_linux
       have mise     || curl -fsSL https://mise.run | sh
@@ -156,7 +197,7 @@ install_tools() {
       ;;
   esac
 
-  info "Installing tools declared in mise config (node/deno/go/rust, etc.)..."
+  info "Installing tools declared in mise config (node/deno/go/rust, quint, alloy, tla2tools, etc.)..."
   mise install
 
   info "Installing Claude Code (native installer, auto-updates itself)..."
@@ -167,6 +208,14 @@ install_tools() {
   info "Installing global npm tools..."
   if ! mise exec -- npm install -g @google/gemini-cli; then
     warn "Failed to install global npm tools. Re-run after restarting your shell."
+  fi
+
+  if [ "$OS" = Darwin ]; then
+    if have rex; then
+      rex skill setup || warn "rex skill setup failed"   # installs ~/.claude/skills/rex
+    else
+      warn "Rex is not installed. Install Rex.app, then run:  rex skill setup"
+    fi
   fi
 
   if have gh; then

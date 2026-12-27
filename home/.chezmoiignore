@@ -20,3 +20,11 @@
 # Manage only the symlink to the shared agent instructions.
 .codex/*
 !.codex/AGENTS.md
+
+# Skills that other tools install and regenerate themselves (cc-sdd, Rex, claude.ai sync).
+.claude/skills/kiro-*
+.claude/skills/rex
+.claude/skills/synced
+
+# Claude Code's native installer manages its own launcher symlink.
+.local/bin/claude
